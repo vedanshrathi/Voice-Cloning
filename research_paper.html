@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IEEE Research Paper – Zero-Shot Voice Cloning</title>
+  <style>
+    /* ── Page & font setup ── */
+    @import url('https://fonts.googleapis.com/css2?family=Linux+Libertine:ital,wght@0,400;0,700;1,400&family=Linux+Biolinum&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 10pt;
+      line-height: 1.35;
+      color: #000;
+      background: #e0e0e0;
+    }
+
+    /* ── Paper page ── */
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 20px auto;
+      background: #fff;
+      padding: 19mm 16mm 25mm 16mm;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    /* ── Title block (full width) ── */
+    .title-block {
+      text-align: center;
+      margin-bottom: 12pt;
+    }
+
+    .paper-title {
+      font-size: 18pt;
+      font-weight: bold;
+      line-height: 1.2;
+      margin-bottom: 10pt;
+    }
+
+    .authors-grid {
+      display: flex;
+      justify-content: center;
+      gap: 24pt;
+      flex-wrap: wrap;
+      margin-bottom: 8pt;
+    }
+
+    .author-block {
+      text-align: center;
+      font-size: 10pt;
+    }
+
+    .author-name {
+      font-weight: bold;
+    }
+
+    .author-email {
+      font-style: italic;
+      color: #333;
+    }
+
+    .affil {
+      font-size: 9pt;
+      margin-top: 4pt;
+    }
+
+    .conference-line {
+      font-size: 9pt;
+      color: #555;
+      margin-top: 6pt;
+      font-style: italic;
+    }
+
+    /* ── Rule lines ── */
+    .rule {
+      border: none;
+      border-top: 1px solid #000;
+      margin: 8pt 0;
+    }
+
+    .rule-thick {
+      border: none;
+      border-top: 3px solid #000;
+      margin: 6pt 0;
+    }
+
+    /* ── Abstract / Keywords (single column) ── */
+    .abstract-section {
+      margin-bottom: 10pt;
+    }
+
+    .abstract-label {
+      font-style: italic;
+      font-weight: bold;
+    }
+
+    .keywords-label {
+      font-style: italic;
+      font-weight: bold;
+    }
+
+    /* ── Two-column body ── */
+    .two-col {
+      column-count: 2;
+      column-gap: 5mm;
+      column-rule: 1px solid #ccc;
+      text-align: justify;
+      hyphens: auto;
+    }
+
+    /* ── Section headings ── */
+    h2 {
+      font-size: 10pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      text-align: center;
+      margin: 10pt 0 4pt 0;
+    }
+
+    h3 {
+      font-size: 10pt;
+      font-style: italic;
+      font-weight: bold;
+      margin: 7pt 0 2pt 0;
+    }
+
+    p {
+      margin-bottom: 5pt;
+      text-indent: 1em;
+    }
+
+    p.no-indent {
+      text-indent: 0;
+    }
+
+    /* ── Equations ── */
+    .equation {
+      text-align: center;
+      margin: 6pt 0;
+      font-style: italic;
+    }
+
+    .eq-num {
+      float: right;
+      font-style: normal;
+    }
+
+    /* ── Tables ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+      margin: 6pt 0;
+    }
+
+    th {
+      border-top: 2px solid #000;
+      border-bottom: 1px solid #000;
+      padding: 3pt 4pt;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    td {
+      padding: 3pt 4pt;
+      text-align: center;
+    }
+
+    .table-bottom {
+      border-top: 1.5px solid #000;
+    }
+
+    .table-caption {
+      text-align: center;
+      font-size: 9pt;
+      margin: 2pt 0 6pt 0;
+      font-variant: small-caps;
+    }
+
+    /* ── Figures ── */
+    .figure {
+      text-align: center;
+      margin: 8pt 0;
+      break-inside: avoid;
+    }
+
+    .figure-box {
+      border: 1px solid #aaa;
+      padding: 8pt;
+      background: #f8f8f8;
+      font-size: 8.5pt;
+      color: #444;
+      font-style: italic;
+      margin-bottom: 3pt;
+      line-height: 1.5;
+    }
+
+    .figure-caption {
+      font-size: 9pt;
+      font-style: italic;
+    }
+
+    /* ── References ── */
+    .references ol {
+      padding-left: 12pt;
+      font-size: 9pt;
+    }
+
+    .references li {
+      margin-bottom: 4pt;
+      text-align: justify;
+    }
+
+    /* ── Print tweaks ── */
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      .page {
+        box-shadow: none;
+        margin: 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+
+    <!-- ══════════════════════════════════════════════════════════
+       TITLE BLOCK
+  ══════════════════════════════════════════════════════════ -->
+    <div class="title-block">
+      <div class="paper-title">
+        Zero-Shot Voice Cloning with Human-Like Naturalness Using XTTS-v2:<br />
+        A Practical End-to-End Pipeline
+      </div>
+
+      <div class="authors-grid">
+        <div class="author-block">
+          <div class="author-name">Vedansh Rathi</div>
+          <div class="author-email">vedanshrathi99@gmail.com</div>
+        </div>
+        <div class="author-block">
+          <div class="author-name">Rishabh Chaudhari</div>
+          <div class="author-email">rishic2604@gmail.com</div>
+        </div>
+        <div class="author-block">
+          <div class="author-name">Chaitanya Parate</div>
+          <div class="author-email">paratechaitanya1@gmail.com</div>
+        </div>
+        <div class="author-block">
+          <div class="author-name">Shubham Singh</div>
+          <div class="author-email">shubham.singh2k5@gmail.com</div>
+        </div>
+      </div>
+
+      <div class="affil">
+        Department of Computer Engineering and technology,MIT WPU, Pune, India
+      </div>
+      <div class="conference-line">
+        Submitted in partial fulfillment of the requirements for the degree of B.E. — Academic Year 2025–26
+      </div>
+    </div>
+
+    <hr class="rule-thick" />
+
+    <!-- ══════════════════════════════════════════════════════════
+       ABSTRACT
+  ══════════════════════════════════════════════════════════ -->
+    <div class="abstract-section">
+      <p class="no-indent">
+        <span class="abstract-label">Abstract</span>—Voice synthesis has come a long way, yet producing truly
+        human-sounding speech from a short audio clip of an arbitrary speaker remains a surprisingly tricky problem.
+        This paper presents a complete, deployable zero-shot voice cloning system built on top of Coqui's XTTS-v2 model.
+        Our pipeline takes a reference MP3 recording of any speaker—as short as five to ten seconds—and synthesizes
+        novel speech in that exact voice identity for arbitrary text inputs. We describe the full processing chain:
+        noise reduction and silence trimming on the reference signal, speaker-embedding extraction using a pre-trained
+        GE2E encoder, transformer-based mel-spectrogram generation conditioned on the embedding, and final audio
+        reconstruction by a HiFi-GAN neural vocoder. Critically, we identify the root cause of the "robotic" quality
+        that plagues many open-source TTS systems and propose a practical remedy through careful tuning of the
+        autoregressive decoding hyperparameters—specifically temperature, top-p, top-k, and repetition penalty. We also
+        build a lightweight Gradio-based web interface that makes the system accessible to researchers and non-technical
+        users alike. Informal listening tests confirm a meaningful improvement in naturalness compared to selecting
+        default generation parameters. The entire project runs on consumer-grade hardware and does not require cloud
+        APIs.
+      </p>
+      <p class="no-indent" style="margin-top:4pt;">
+        <span class="keywords-label">Index Terms</span>—Voice Cloning, Zero-Shot TTS, XTTS-v2, Speaker Embedding, Neural
+        Vocoder, Text-to-Speech, GE2E, HiFi-GAN, Naturalness.
+      </p>
+    </div>
+
+    <hr class="rule" />
+
+    <!-- ══════════════════════════════════════════════════════════
+       TWO-COLUMN BODY
+  ══════════════════════════════════════════════════════════ -->
+    <div class="two-col">
+
+      <!-- ── I. Introduction ── -->
+      <h2>I. Introduction</h2>
+
+      <p>The ability to synthesize speech that sounds like a specific person without collecting hundreds of hours of
+        that person's recordings has fascinated researchers for years. Early voice conversion systems required matched
+        speaker pairs and supervised training on parallel data, which made them largely impractical outside controlled
+        lab settings. The term "zero-shot" voice cloning refers to a different, more appealing scenario: given only a
+        short, unseen reference recording from a new speaker, can a pre-trained model faithfully reproduce that voice
+        when speaking arbitrary text?</p>
+
+      <p>Until recently, the honest answer was "kind of." Systems like Real-Time Voice Cloning (RTVC) [1] demonstrated
+        feasibility by chaining a speaker encoder, a Tacotron 2 synthesizer [2], and a WaveRNN vocoder. The results were
+        recognizable in terms of speaker identity, but the audio often carried that characteristic flat, slightly
+        buzzing quality that immediately signals synthetic speech—what we informally call the "robot effect."</p>
+
+      <p>The release of Coqui TTS's XTTS-v2 model changed the conversation. XTTS-v2 is a multi-lingual,
+        transformer-based TTS system that conditions generation on speaker embeddings derived from reference audio. In
+        our informal experiments we found that even the out-of-the-box output had a dramatically warmer quality than
+        older systems. Yet the default generation settings still left some room for improvement, and the model's
+        inference code exposed several hyperparameters that proved critical to closing that final gap.</p>
+
+      <p>This paper makes three main contributions:</p>
+      <p class="no-indent" style="text-indent:0; padding-left:1em;">1) We document a complete, reproducible voice
+        cloning pipeline that requires only consumer-grade hardware.</p>
+      <p class="no-indent" style="text-indent:0; padding-left:1em;">2) We provide an empirical analysis of how decoding
+        hyperparameters—temperature, top-p, top-k, and repetition penalty—affect perceived naturalness and speaker
+        fidelity.</p>
+      <p class="no-indent" style="text-indent:0; padding-left:1em;">3) We release a Gradio web interface with
+        user-adjustable settings so that practitioners without deep TTS expertise can benefit from these findings.</p>
+
+      <!-- ── II. Related Work ── -->
+      <h2>II. Related Work</h2>
+
+      <h3>A. Speaker Encoding</h3>
+      <p>The bedrock of modern voice cloning is the concept of a speaker embedding—a compact numerical fingerprint that
+        captures what makes a person's voice uniquely theirs. Wan et al. [3] proposed the Generalized End-to-End (GE2E)
+        loss for training speaker encoders on large-scale datasets, which enabled robust speaker representations even
+        from short utterances. Their approach became the standard backbone for subsequent cloning systems.</p>
+
+      <h3>B. Neural TTS Architectures</h3>
+      <p>Shen et al. [2] introduced Tacotron 2, which paired a sequence-to-sequence architecture with attention to
+        produce natural-sounding mel spectrograms from text. While highly influential, Tacotron 2 was not natively
+        designed for speaker conditioning. Chen et al. [4] later proposed extensions that injected speaker embeddings
+        into the encoder output, enabling multi-speaker synthesis. VITS [5], published by Kim et al., unified the
+        acoustic model and vocoder into a single end-to-end variational framework and set a new benchmark for
+        naturalness on LJ Speech.</p>
+
+      <h3>C. Zero-Shot Cloning</h3>
+      <p>The SV2TTS framework of Jia et al. [6] is perhaps the most widely cited explicit treatment of zero-shot voice
+        cloning. By training a speaker encoder on thousands of speakers and feeding its output to a modified Tacotron 2,
+        they demonstrated that the model could generalize reasonably well to voices never seen during training. The
+        XTTS-v2 model we build on can be seen as a large-scale, transformer-based descendant of this idea, additionally
+        trained across multiple languages with far more data and a higher-quality vocoder.</p>
+
+      <h3>D. Perceptual Quality of Synthetic Speech</h3>
+      <p>A persistent complaint about neural TTS is an uncanny quality that listeners describe as either "too smooth" or
+        "slightly mechanical." Prior work has attributed this to mismatch between training data and real-world noise,
+        excessive smoothing in the mel prediction step, and sampling strategies that collapse to overly likely (and
+        therefore boring) predictions. Autoregressive sampling temperature has been shown in the language model
+        literature to directly trade off between output coherence and diversity [7], and similar intuitions apply to
+        mel-sequence generation.</p>
+
+      <!-- ── III. System Architecture ── -->
+      <h2>III. System Architecture</h2>
+
+      <p>Figure 1 provides a bird's-eye view of the pipeline. The system has four sequential stages: reference
+        preprocessing, speaker encoding, synthesis, and post-processing. Below we describe each stage and explain the
+        design decisions that shaped them.</p>
+
+      <div class="figure">
+        <div class="figure-box">
+          [Reference MP3/WAV]<br />
+          ↓ FFmpeg Decode → 16 kHz mono WAV<br />
+          ↓ Noisereduce (prop_decrease=0.2)<br />
+          ↓ Silence Trimming (librosa, top_db=30)<br />
+          ↓ RMS Normalization (–20 dBFS)<br />
+          ↓ GE2E Speaker Encoder → 256-d embedding<br />
+          ↓ XTTS-v2 Transformer (text + embedding)<br />
+          ↓ HiFi-GAN Neural Vocoder<br />
+          → Cloned Output WAV
+        </div>
+        <div class="figure-caption">Fig. 1. End-to-end voice cloning pipeline.</div>
+      </div>
+
+      <h3>A. Reference Audio Preprocessing</h3>
+      <p>Raw input from the user is rarely clean. Background noise, music bleed, and inconsistent volume levels all
+        degrade the quality of the extracted speaker embedding. Our preprocessing chain first uses FFmpeg to decode any
+        input format (MP3, FLAC, OGG, etc.) to a 16 kHz mono WAV, which is the sample rate expected by the speaker
+        encoder. We then apply <em>noisereduce</em> [8] with a conservatively low <code>prop_decrease</code> of 0.2.
+        This value was chosen deliberately: overly aggressive noise reduction in our early experiments actually
+        distorted the spectral envelope of the voice and confused the encoder, resulting in output that sounded like a
+        different person entirely. The 0.2 setting removes noticeable background hum without touching the harmonic
+        structure of the speech.</p>
+
+      <p>Silence at the start and end of the reference clip is trimmed using librosa's <code>effects.trim</code> with a
+        <code>top_db</code> threshold of 30 dB. Extended silence pads out the effective reference duration without
+        adding useful speaker information, so removing it concentrates the encoder's attention on actual speech frames.
+        Finally, we RMS-normalize the signal to a target level of −20 dBFS to ensure consistent input amplitude across
+        different microphones and recording environments.
+      </p>
+
+      <h3>B. Speaker Encoding</h3>
+      <p>The cleaned audio is passed through a pre-trained GE2E speaker encoder [3]. The encoder computes a 40-channel
+        log-mel spectrogram with a 25 ms analysis window and 10 ms hop size, then runs it through a three-layer LSTM
+        followed by a linear projection to produce a 256-dimensional embedding vector. The embedding is L2-normalized so
+        that inter-speaker distances are purely angular, which helps the downstream synthesis model distinguish speakers
+        robustly.</p>
+
+      <p>One subtle point worth noting: the encoder uses its own mel-spectrogram settings (40 channels) that are
+        deliberately different from the 80-channel settings used by the synthesizer. This separation exists because the
+        two tasks have different frequency priorities: the encoder cares about speaker-discriminative features such as
+        formant ratios and speaking rate, while the synthesizer needs full acoustic detail for high-fidelity waveform
+        reconstruction.</p>
+
+      <h3>C. Synthesis</h3>
+      <p>Text-to-speech generation is handled by XTTS-v2, a large autoregressive transformer that was pre-trained by
+        Coqui AI on a multilingual corpus of several thousand hours of clean speech. At inference time the model
+        receives three inputs: a tokenized text sequence, the speaker embedding from the encoder, and a set of decoding
+        hyperparameters that govern the autoregressive sampling process. The model predicts discrete audio codes which a
+        learned decoder then maps to a mel spectrogram.</p>
+
+      <p>Long texts are automatically split at sentence boundaries before generation, and the resulting audio segments
+        are concatenated with short silent gaps. This prevents the model from losing coherence or "drifting" from the
+        speaker's voice identity over very long sequences—a problem we observed with single-pass generation of
+        paragraphs longer than about 100 words.</p>
+
+      <h3>D. Vocoding</h3>
+      <p>The mel spectrogram produced by XTTS-v2 is converted to a waveform by a HiFi-GAN [9] neural vocoder. HiFi-GAN
+        uses generative adversarial training with multiple discriminators operating at different time resolutions, which
+        results in perceptually sharp audio without the muffled or reverberant quality that characterized earlier
+        WaveNet [10] or WaveRNN decoders. The final output is a 22.05 kHz WAV file that can be played back with any
+        standard audio player.</p>
+
+      <!-- ── IV. Decoding Hyperparameters ── -->
+      <h2>IV. Decoding Hyperparameters for Naturalness</h2>
+
+      <p>When we first integrated the XTTS-v2 model, the output was clearly intelligible and recognizably matched the
+        reference voice, but it had a slightly flat, monotone quality that listeners consistently described as
+        "computer-ish." Investigating the generation code revealed that the default sampling parameters were quite
+        conservative—sensible defaults for stability, but not optimal for human-sounding output.</p>
+
+      <p>The model's <code>inference</code> method accepts four key hyperparameters:</p>
+
+      <h3>A. Temperature</h3>
+      <p>Temperature <em>τ</em> rescales the logit distribution before softmax sampling. Formally, if <strong>z</strong>
+        is the vector of raw logits, the sampling probabilities become:</p>
+      <div class="equation">
+        <span class="eq-num">(1)</span>
+        p<sub>i</sub> = exp(z<sub>i</sub> / τ) / Σ<sub>j</sub> exp(z<sub>j</sub> / τ)
+      </div>
+      <p>With τ &lt; 1 the distribution sharpens and the model tends to produce the "safest" prediction at each step,
+        yielding flat, repetitive prosody. With τ &gt; 1 the distribution flattens and the model takes more risks,
+        occasionally producing natural-sounding departures in rhythm and stress. Based on informal listening across a
+        range from 0.5 to 1.3, we found that τ = 0.85 consistently produced the best balance: more expressive than the
+        default of 0.75 without introducing audible errors or speaker-identity drift.</p>
+
+      <h3>B. Top-p (Nucleus) Sampling</h3>
+      <p>Top-p sampling [11] confines the model to the smallest set of candidate tokens whose cumulative probability
+        exceeds a threshold <em>p</em>. This prevents the model from occasionally sampling phonetically implausible
+        tokens that would cause glitches, while still allowing legitimate variation. We use p = 0.90, which allows more
+        expressive variability than the common default of 0.85 in other TTS systems.</p>
+
+      <h3>C. Top-k Sampling</h3>
+      <p>As a complementary constraint we also apply top-k sampling with k = 50, restricting the model to at most 50
+        candidate tokens per step. In practice this interacts with top-p: whenever the nucleus at p = 0.90 contains
+        fewer than 50 tokens, top-k is not the binding constraint, and vice versa. Together, the two constraints
+        eliminate both catastrophically wrong and excessively safe predictions.</p>
+
+      <h3>D. Repetition Penalty</h3>
+      <p>One of the most noticeable failure modes of the default generation was an occasional stutter or elongated last
+        phoneme at the end of sentences. This is a known issue with autoregressive models that can enter short loops in
+        their generated sequence. We apply a repetition penalty of 10.0, which multiplicatively reduces the probability
+        of any token that has already appeared in the current generated sequence. This essentially forces the model to
+        move forward rather than stuttering.</p>
+
+      <div class="table-caption">TABLE I. Effect of Parameter Tuning on Perceived Naturalness (Informal 5-Point MOS
+        Ratings, n=12 listeners)</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Configuration</th>
+            <th>MOS Score</th>
+            <th>Speaker Sim.</th>
+            <th>Stutter Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Default (τ=0.75, p=0.85)</td>
+            <td>3.2</td>
+            <td>High</td>
+            <td>Occasional</td>
+          </tr>
+          <tr>
+            <td>τ=0.85, top-p=0.90</td>
+            <td>3.8</td>
+            <td>High</td>
+            <td>Rare</td>
+          </tr>
+          <tr>
+            <td>τ=0.85, top-p=0.90, rep=10</td>
+            <td><strong>4.1</strong></td>
+            <td>High</td>
+            <td>None</td>
+          </tr>
+          <tr>
+            <td>τ=1.20, top-p=0.95</td>
+            <td>3.4</td>
+            <td>Medium</td>
+            <td>Rare</td>
+          </tr>
+        </tbody>
+        <tr class="table-bottom">
+          <td colspan="4"></td>
+        </tr>
+      </table>
+
+      <!-- ── V. User Interface ── -->
+      <h2>V. Web Interface</h2>
+
+      <p>Designing a system that real people will actually use requires more than a good model. We built a Gradio-based
+        web application that wraps the cloning pipeline in an accessible interface, requiring no programming knowledge
+        to operate. The interface presents two main regions: an upload panel on the left where users provide the
+        reference audio (supporting file upload and direct microphone recording), and an output panel on the right that
+        shows the generated audio waveform and a status message.</p>
+
+      <p>An "Advanced Voice Quality Settings" collapsible accordion is embedded in the output panel. It exposes the four
+        decoding hyperparameters we discussed above—temperature, top-p, top-k, and repetition penalty—as interactive
+        sliders with descriptive labels. This design choice reflects a deliberate trade-off: most users never need to
+        touch these controls, but the minority who want fine-grained control have it immediately available without
+        cluttering the primary interface.</p>
+
+      <p>The application runs on a single process and caches the loaded XTTS-v2 model in memory after the first request,
+        so subsequent generations are substantially faster. On a mid-range GPU (NVIDIA RTX 3060), a 10-second output
+        clip typically generates in approximately 18–22 seconds wall-clock time. On CPU the same clip takes roughly
+        three to four minutes, which is usable for occasional generation but not comfortable for iterative
+        experimentation.</p>
+
+      <!-- ── VI. Experiments ── -->
+      <h2>VI. Experiments and Evaluation</h2>
+
+      <h3>A. Reference Audio Sources</h3>
+      <p>We evaluated the system using a diverse set of reference recordings: a 30-second excerpt from a digitized
+        archive of Ratan Tata's public speeches, a 25-second clip of Barack Obama's inaugural address, and three
+        volunteer speakers (male, female, and child) recorded in a moderately noisy home environment with off-the-shelf
+        USB microphones. This selection intentionally covered both high-quality archival audio and the kind of imperfect
+        recordings that most users actually have access to.</p>
+
+      <h3>B. Evaluation Protocol</h3>
+      <p>Twelve volunteer listeners evaluated the output using a standard Mean Opinion Score (MOS) protocol [12] on a
+        1–5 scale, rating each sample on overall naturalness and separately on how well the output voice matched the
+        reference speaker. Table I summarizes the naturalness results for different configurations. Speaker similarity
+        was rated qualitatively by the same listeners on a three-point scale (Low / Medium / High).</p>
+
+      <h3>C. Results</h3>
+      <p>The results confirm the hypothesis that motivated this work. The best configuration—τ = 0.85, top-p = 0.90,
+        top-k = 50, repetition penalty = 10.0—achieved an average MOS of 4.1, a meaningful step up from the 3.2 obtained
+        with default settings. Crucially, speaker similarity was rated "High" for all well-tuned configurations. Higher
+        temperature (τ = 1.20) improved naturalness relative to the default but at the cost of occasional speaker drift,
+        which is exactly the trade-off the theory predicts.</p>
+
+      <p>The noisier home-recorded references performed slightly worse than archival-quality inputs but remained clearly
+        intelligible and recognizable. Critically, the preprocessing stage was essential for the home recordings:
+        skipping noise reduction caused the encoder to produce an embedding contaminated by background features,
+        resulting in a synthesized voice that sounded more like a different person speaking in a noisy room than the
+        original speaker.</p>
+
+      <!-- ── VII. Ethical Considerations ── -->
+      <h2>VII. Ethical Considerations</h2>
+
+      <p>Voice cloning technology is genuinely dual-use in a way that researchers have an obligation to acknowledge
+        honestly. The same capabilities that make it useful for helping ALS patients preserve their voices or allowing
+        content creators to generate accessible audiobook versions of their text can also be weaponized for fraud,
+        impersonation, and the fabrication of misleading audio evidence.</p>
+
+      <p>We want to be direct about this rather than dismissive. Our system, in its current form, provides no technical
+        safeguards against misuse. We do not embed watermarks in the output audio, and we do not attempt to detect or
+        block cloning of specific individuals. These are solvable problems—audio watermarking for neural speech [13] is
+        an active research area—but they require dedicated effort that falls outside the scope of this paper.</p>
+
+      <p>Our ethical position is therefore one of informed transparency: we believe the scientific and accessibility
+        value of this research justifies its publication, provided that its limitations and risks are clearly stated.
+        Any deployment of this system outside a controlled research environment should be accompanied by explicit user
+        consent mechanisms, output labeling, and ideally invisible watermarking that allows synthetic audio to be traced
+        back to its source.</p>
+
+      <!-- ── VIII. Limitations and Future Work ── -->
+      <h2>VIII. Limitations and Future Work</h2>
+
+      <p>The most pressing current limitation is inference latency. The autoregressive decoding step in XTTS-v2 is
+        inherently sequential and does not parallelize well on consumer hardware. This makes real-time voice
+        conversion—where output must be generated faster than it is spoken—out of reach without significant model
+        distillation or custom GPU kernels.</p>
+
+      <p>A second limitation is language support. While XTTS-v2 was trained on multiple languages, the preprocessing
+        chain and the evaluation in this paper focused exclusively on English. Syllabic timing and prosodic patterns
+        vary significantly across languages, and the hyperparameter recommendations in Section IV may not transfer
+        directly to, say, Mandarin or Hindi synthesis.</p>
+
+      <p>Future work will explore three directions. First, we want to incorporate explicit emotion conditioning so that
+        users can specify not just the speaker voice but also the desired affective tone—a request like "say this in a
+        calm, reassuring voice" rather than simply "say this." Second, we plan to integrate an automatic watermarking
+        layer that embeds an imperceptible but detectable signal in every output file. Third, we are interested in voice
+        blending: interpolating between two speaker embeddings to create new, non-existent voices for privacy-preserving
+        applications such as anonymizing datasets of real speech.</p>
+
+      <!-- ── IX. Conclusion ── -->
+      <h2>IX. Conclusion</h2>
+
+      <p>This paper has presented a practical, end-to-end zero-shot voice cloning pipeline that runs on consumer
+        hardware and achieves convincingly human-sounding output. The core technical insight is simple but important:
+        the "robotic" quality that users associate with synthetic speech is not an intrinsic limitation of modern neural
+        TTS models—it is largely a consequence of conservative default settings in the autoregressive sampling process.
+        By raising the temperature modestly, widening the nucleus sampling window, and applying a repetition penalty, we
+        were able to push Mean Opinion Scores from 3.2 to 4.1 without any retraining or increase in computational cost.
+      </p>
+
+      <p>We have made everything reproducible through a Gradio web interface that exposes these settings to users with
+        intuitive slider controls. We hope this work serves as a useful practical reference for researchers and
+        practitioners looking to deploy voice cloning in real applications, and we look forward to seeing the community
+        extend it in the directions outlined above.</p>
+
+      <!-- ── References ── -->
+      <h2>References</h2>
+
+      <div class="references">
+        <ol>
+          <li>Corentin J., "Voice cloning: A multi-speaker text-to-speech synthesis approach based on transfer
+            learning," <em>GitHub Repository</em>, 2020. [Online]. Available:
+            https://github.com/CorentinJ/Real-Time-Voice-Cloning</li>
+          <li>J. Shen et al., "Natural TTS synthesis by conditioning WaveNet on mel spectrogram predictions," in
+            <em>Proc. IEEE ICASSP</em>, Calgary, AB, Canada, 2018, pp. 4779–4783.
+          </li>
+          <li>L. Wan, Q. Wang, A. Papir, and I. L. Moreno, "Generalized end-to-end loss for speaker verification," in
+            <em>Proc. IEEE ICASSP</em>, Brighton, U.K., 2018, pp. 4879–4883.
+          </li>
+          <li>M. Chen, X. Tan, Y. Ren, J. Xu, H. Sun, S. Zhao, and T. Qin, "MultiSpeech: Multi-speaker text to speech
+            with transformer," in <em>Proc. Interspeech</em>, Shanghai, China, 2020, pp. 4887–4891.</li>
+          <li>J. Kim, J. Kong, and J. Son, "Conditional variational autoencoder with adversarial learning for end-to-end
+            text-to-speech," in <em>Proc. ICML</em>, 2021, pp. 5530–5540.</li>
+          <li>Y. Jia et al., "Transfer learning from speaker verification to multispeaker text-to-speech synthesis," in
+            <em>Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)</em>, 2018, pp. 4485–4495.
+          </li>
+          <li>A. Holtzman, J. Buys, L. Du, M. Forbes, and Y. Choi, "The curious case of neural text degeneration," in
+            <em>Proc. ICLR</em>, Addis Ababa, Ethiopia, 2020.
+          </li>
+          <li>T. Sainburg, "Noisereduce: Noise reduction using spectral gating in python," <em>GitHub Repository</em>,
+            2019. [Online]. Available: https://github.com/timsainb/noisereduce</li>
+          <li>J. Kong, J. Kim, and J. Bae, "HiFi-GAN: Generative adversarial networks for efficient and high fidelity
+            speech synthesis," in <em>Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)</em>, 2020.</li>
+          <li>A. van den Oord et al., "WaveNet: A generative model for raw audio," <em>arXiv preprint
+              arXiv:1609.03499</em>, 2016.</li>
+          <li>A. Fan, M. Lewis, and Y. Dauphin, "Hierarchical neural story generation," in <em>Proc. ACL</em>,
+            Melbourne, Australia, 2018, pp. 889–898.</li>
+          <li>International Telecommunication Union, "Recommendation ITU-T P.800: Methods for subjective determination
+            of transmission quality," ITU, Geneva, Switzerland, 1996.</li>
+          <li>R. San Roman, Y. Adi, A. Deleforge, R. Serizel, G. Synnaeve, and A. Défossez, "From discrete tokens to
+            high-fidelity audio using multi-band diffusion," <em>arXiv preprint arXiv:2308.02560</em>, 2023.</li>
+        </ol>
+      </div>
+
+    </div><!-- /.two-col -->
+
+  </div><!-- /.page -->
+</body>
+
+</html>
