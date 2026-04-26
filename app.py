@@ -5,6 +5,11 @@ Run: python app.py
 """
 import gradio as gr
 import tempfile, os, socket
+
+# Prevent Transformers from loading the broken TensorFlow DLL
+os.environ["USE_TF"] = "0"
+os.environ["USE_TORCH"] = "1"
+
 from pathlib import Path
 from clone import clone_voice
 
@@ -25,18 +30,17 @@ def _find_free_port(start: int = 7860, end: int = 7900) -> int:
 def run_clone(ref_audio_path, text_input,
               temperature, top_p, top_k, repetition_penalty,
               enable_enhance, noise_strength, jitter_semitones,
-              comp_threshold_db, comp_ratio, target_loudness,
-              enable_accent_analysis):
+              comp_threshold_db, comp_ratio, target_loudness):
     if not ref_audio_path:
-        return None, "❌ Please upload a reference audio file.", ""
+        return None, "❌ Please upload a reference audio file."
     if not text_input or not text_input.strip():
-        return None, "❌ Please enter text to synthesize.", ""
+        return None, "❌ Please enter text to synthesize."
 
     try:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             out_path = tmp.name
 
-        final_path, accent = clone_voice(
+        final_path, _ = clone_voice(
             ref_audio_path,
             text_input.strip(),
             out_path,
@@ -45,7 +49,6 @@ def run_clone(ref_audio_path, text_input,
             top_k                = int(top_k),
             repetition_penalty   = float(repetition_penalty),
             enhance              = bool(enable_enhance),
-            analyze_accent       = bool(enable_accent_analysis),
             noise_strength       = float(noise_strength),
             jitter_semitones     = float(jitter_semitones),
             comp_threshold_db    = float(comp_threshold_db),
@@ -58,44 +61,12 @@ def run_clone(ref_audio_path, text_input,
         enhanced = p.parent / (p.stem + "_enhanced.wav")
         final = str(enhanced) if enhanced.exists() else final_path
 
-        # Build accent report for UI
-        accent_html = _format_accent_html(accent)
-
         label = "✅ Voice cloned & enhanced!" if enhanced.exists() else "✅ Voice cloning complete!"
-        return final, label, accent_html
+        return final, label
     except Exception as e:
         import traceback
-        return None, f"❌ Error: {e}", ""
+        return None, f"❌ Error: {e}"
 
-
-def _format_accent_html(accent: dict | None) -> str:
-    """Format accent analysis results as a Gradio-renderable markdown string."""
-    if not accent:
-        return ""
-    lines = [
-        f"### {accent['flag']} Detected Accent: **{accent['accent']}**",
-        f"*{accent['description']}*",
-        f"",
-        f"**Confidence:** {accent['confidence']*100:.1f}%",
-        f"",
-        "**All accent scores:**",
-    ]
-    for acc_name, score in accent["all_scores"]:
-        from accent_analyzer import ACCENT_DB
-        flag = ACCENT_DB[acc_name]["flag"]
-        bar = "█" * int(score * 100 / 5) + "░" * (20 - int(score * 100 / 5))
-        lines.append(f"- {flag} `{acc_name:<12}` `{bar}` {score*100:.1f}%")
-
-    ep = accent["enhance_params"]
-    lines += [
-        "",
-        "**Accent adjustments applied:**",
-        f"- Pitch shift: `{ep['pitch_shift_semitones']:+.2f}` semitones",
-        f"- Rhythm: `{ep['time_stretch_rate']:.3f}×`",
-        f"- Presence EQ: `{ep['eq_presence_boost']:+.1f}` dB",
-        f"- Warmth EQ: `{ep['eq_warmth_boost']:+.1f}` dB",
-    ]
-    return "\n".join(lines)
 
 
 EXAMPLES = [
@@ -104,7 +75,7 @@ EXAMPLES = [
     ["", "Voice cloning technology is both powerful and fascinating."],
 ]
 
-with gr.Blocks(title="Voice Cloning System (XTTS-v2)", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="Voice Cloning System (XTTS-v2)") as demo:
     gr.Markdown("""
     # 🎙️ Voice Cloning System (Powered by XTTS-v2)
     Upload a reference MP3 (5–10 seconds of clear speech), enter any English text, and hear perfectly smooth, studio-quality speech in that voice.
@@ -130,23 +101,10 @@ with gr.Blocks(title="Voice Cloning System (XTTS-v2)", theme=gr.themes.Soft()) a
             output_audio = gr.Audio(label="🔊 Cloned Output", type="filepath")
             status_msg   = gr.Textbox(label="Status", interactive=False)
 
-            # Accent analysis results panel
-            accent_panel = gr.Markdown(
-                value="",
-                label="🌍 Accent Analysis",
-                visible=True,
-            )
-
-            with gr.Accordion("🌍 Accent Detection Settings", open=True):
-                enable_accent_analysis = gr.Checkbox(
-                    label="Enable Accent Analysis & Preservation",
-                    value=True,
-                    info="Detects speaker accent and applies accent-specific pitch, rhythm, and EQ adjustments."
-                )
-
             with gr.Accordion("🎛️ Advanced Voice Quality (TTS Sampling)", open=False):
-                temperature         = gr.Slider(0.1, 1.5, value=0.65, step=0.05, label="Temperature")
-                top_p               = gr.Slider(0.1, 1.0, value=0.80, step=0.05, label="Top-P")
+                temperature         = gr.Slider(0.1, 1.5, value=0.65, step=0.05,
+                                               label="Temperature (lower = cleaner, higher = expressive)")
+                top_p               = gr.Slider(0.1, 1.0, value=0.90, step=0.05, label="Top-P")
                 top_k               = gr.Slider(10, 100, value=50,   step=1,    label="Top-K")
                 repetition_penalty  = gr.Slider(1.0, 20.0, value=5.0, step=0.5, label="Repetition Penalty")
 
@@ -161,30 +119,30 @@ with gr.Blocks(title="Voice Cloning System (XTTS-v2)", theme=gr.themes.Soft()) a
                 )
                 with gr.Row():
                     noise_strength = gr.Slider(
-                        0.0, 1.0, value=0.15, step=0.01,
+                        0.0, 1.0, value=0.08, step=0.01,
                         label="Noise Reduction Strength",
-                        info="0 = off, 1.0 = highly aggressive. Removes hiss/hum for crystal clear audio."
+                        info="0 = off, 1.0 = aggressive. Low values preserve voice quality."
                     )
                     jitter_semitones = gr.Slider(
                         0.0, 1.0, value=0.15, step=0.05,
-                        label="Naturalness Jitter (semitones)",
-                        info="Adds subtle pitch micro-variations for human-like speech."
+                        label="Naturalness Tremor",
+                        info="Adds subtle amplitude micro-variations for human-like speech."
                     )
                 with gr.Row():
                     comp_threshold_db = gr.Slider(
-                        -40.0, -10.0, value=-24.0, step=1.0,
+                        -40.0, -10.0, value=-20.0, step=1.0,
                         label="Compressor Threshold (dBFS)",
                         info="Level above which compression engages."
                     )
                     comp_ratio = gr.Slider(
-                        1.0, 10.0, value=3.5, step=0.5,
+                        1.0, 10.0, value=3.0, step=0.5,
                         label="Compressor Ratio",
                         info="Higher = more aggressive dynamic control."
                     )
                 target_loudness = gr.Slider(
-                    -30.0, -6.0, value=-18.0, step=1.0,
+                    -30.0, -6.0, value=-12.0, step=1.0,
                     label="Output Loudness Target (dBFS RMS)",
-                    info="-18 dBFS is broadcast-standard. -14 is loud/podcast-style."
+                    info="-14 is loud/podcast-style. -12 is very loud & punchy."
                 )
 
     clone_btn.click(
@@ -194,9 +152,8 @@ with gr.Blocks(title="Voice Cloning System (XTTS-v2)", theme=gr.themes.Soft()) a
             temperature, top_p, top_k, repetition_penalty,
             enable_enhance, noise_strength, jitter_semitones,
             comp_threshold_db, comp_ratio, target_loudness,
-            enable_accent_analysis,
         ],
-        outputs=[output_audio, status_msg, accent_panel],
+        outputs=[output_audio, status_msg],
     )
 
     gr.Markdown("""
@@ -213,4 +170,4 @@ with gr.Blocks(title="Voice Cloning System (XTTS-v2)", theme=gr.themes.Soft()) a
 if __name__ == "__main__":
     port = _find_free_port(start=7860, end=7900)
     print(f"Starting Gradio on port {port} ...")
-    demo.launch(share=True, server_port=port)
+    demo.launch(share=True, server_port=port, theme="soft")

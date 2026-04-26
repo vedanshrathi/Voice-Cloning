@@ -41,17 +41,17 @@ import scipy.signal as signal
 import scipy.ndimage as ndimage
 
 # ── Constants ─────────────────────────────────────────────────────────────────
-TARGET_SR      = 24_000   # XTTS-v2 native output sample rate
-TARGET_DBFS    = -18.0    # RMS target loudness (dB FS)
-PEAK_CEIL      = -1.0     # True-peak ceiling (dB FS) — prevents clipping
-NOISE_PROP     = 0.15     # Noise reduction aggressiveness (0=off, 1=max)
-EQ_WARMTH_GAIN = 1.5      # dB boost around 200–400 Hz (warmth)
-EQ_PRESENCE    = 3.0      # dB boost around 2–5 kHz (clarity/presence)
+TARGET_SR      = 48_000   # High-quality output sample rate
+TARGET_DBFS    = -12.0    # RMS target loudness (dB FS) — loud & clear (podcast-level)
+PEAK_CEIL      = -0.1     # True-peak ceiling (dB FS) — maximise headroom
+NOISE_PROP     = 0.05     # Very gentle — preserves all harmonics, kills only noise floor
+EQ_WARMTH_GAIN = 1.0      # dB boost around 200–400 Hz (warmth)
+EQ_PRESENCE    = 3.5      # dB boost around 2–5 kHz (clarity/presence)
 EQ_BREATH_CUT  = -2.0     # dB cut above 10 kHz (reduce harsh sibilance)
-JITTER_SEMIS   = 0.35     # Max pitch micro-jitter in semitones (imperceptible)
-COMP_THRESHOLD = -24.0    # Compression threshold (dB)
-COMP_RATIO     = 3.5      # Compression ratio
-COMP_KNEE      = 6.0      # Soft-knee width (dB)
+JITTER_SEMIS   = 0.12     # Amplitude tremor depth (very subtle)
+COMP_THRESHOLD = -18.0    # Compression threshold — tighter for consistent loudness
+COMP_RATIO     = 4.0      # Compression ratio — firm + transparent
+COMP_KNEE      = 5.0      # Soft-knee width (dB)
 TRIM_TOP_DB    = 35        # Silence trim threshold
 
 
@@ -84,20 +84,15 @@ def _trim_silence(audio: np.ndarray, top_db: int = TRIM_TOP_DB) -> np.ndarray:
 # 3. NOISE REDUCTION
 # ─────────────────────────────────────────────────────────────────────────────
 def _reduce_noise(audio: np.ndarray, sr: int = TARGET_SR, prop: float = NOISE_PROP) -> np.ndarray:
-    """Triple-pass spectral noise reduction for crystal-clear output."""
+    """Single-pass gentle spectral noise reduction — preserves harmonics."""
     try:
         import noisereduce as nr
-        # Pass 1: Stationary noise (removes constant hiss/hum)
-        y1 = nr.reduce_noise(y=audio, sr=sr, prop_decrease=prop,
-                             stationary=True, n_std_thresh_stationary=1.5)
-        # Pass 2: Non-stationary (removes bursty artifacts)
-        y2 = nr.reduce_noise(y=y1, sr=sr, prop_decrease=prop * 0.6,
-                             stationary=False, time_constant_s=2.0)
-        # Pass 3: Gentle surgical polish (very light final cleanup)
-        y3 = nr.reduce_noise(y=y2, sr=sr, prop_decrease=prop * 0.15,
-                             stationary=True, n_std_thresh_stationary=2.5,
-                             freq_mask_smooth_hz=500)
-        return y3.astype(np.float32)
+        # Single gentle pass: stationary noise only (hiss/hum)
+        # High n_std_thresh keeps voice harmonics intact
+        y = nr.reduce_noise(y=audio, sr=sr, prop_decrease=prop,
+                            stationary=True, n_std_thresh_stationary=2.0,
+                            freq_mask_smooth_hz=300)
+        return y.astype(np.float32)
     except Exception:
         return audio
 
@@ -138,12 +133,13 @@ def _apply_eq(audio: np.ndarray, sr: int = TARGET_SR) -> np.ndarray:
     y = audio.copy()
 
     bands = [
-        # (center_hz, gain_db, Q)
-        (200,   1.5,  0.7),    # warmth boost
-        (700,  -1.0,  1.5),    # mud cut
-        (3000,  3.5,  1.2),    # presence / intelligibility
-        (5500,  2.0,  1.5),    # consonant clarity (crispness)
-        (9000, -2.5,  0.7),    # sibilance control (smooths harsh frequencies)
+        # (center_hz, gain_db, Q) — tuned for crystal-clear speech
+        (160,   1.2,  0.5),    # sub-warmth — add body without muddiness
+        (500,  -1.0,  1.2),    # boxiness cut — clean up room resonances
+        (3000,  2.5,  0.8),    # presence / intelligibility (wide, gentle)
+        (5500,  1.2,  1.0),    # consonant clarity / articulation
+        (7000, -1.5,  1.5),    # de-esser — tame harsh sibilance
+        (12000, 1.0,  0.6),    # subtle air for openness
     ]
 
     for center, gain, q in bands:
@@ -159,13 +155,13 @@ def _apply_eq(audio: np.ndarray, sr: int = TARGET_SR) -> np.ndarray:
 # ─────────────────────────────────────────────────────────────────────────────
 # 5. HARMONIC ENHANCEMENT (spectral harmonic boost)
 # ─────────────────────────────────────────────────────────────────────────────
-def _harmonic_enhance(audio: np.ndarray, sr: int = TARGET_SR, strength: float = 0.06) -> np.ndarray:
+def _harmonic_enhance(audio: np.ndarray, sr: int = TARGET_SR, strength: float = 0.10) -> np.ndarray:
     """
-    Subtle harmonic enhancement by blending in a low-level harmonics-only signal.
-    Boosts richness without altering pitch.
+    Harmonic enhancement by blending in a harmonics-only signal.
+    Strength 0.10 gives noticeably richer tone without altering pitch or speaker identity.
     """
     try:
-        harmonic = librosa.effects.harmonic(audio, margin=4.0)
+        harmonic = librosa.effects.harmonic(audio, margin=5.0)
         return (audio + harmonic * strength).astype(np.float32)
     except Exception:
         return audio
@@ -335,56 +331,23 @@ def _soft_knee_compress(audio: np.ndarray,
 def _add_naturalness(audio: np.ndarray, sr: int = TARGET_SR,
                      jitter_semitones: float = JITTER_SEMIS) -> np.ndarray:
     """
-    Introduce imperceptible pitch micro-variations using short-window PSOLA-style
-    time-stretching. Simulates natural glottal pitch fluctuation found in real speech.
-
-    The variation is low-frequency (0.2–1.5 Hz) — matching normal pitch drift in
-    continuous speech — and well below perceptual pitch-change thresholds (~1 cent).
+    Add subtle amplitude micro-tremor to simulate natural vocal cord variation.
+    Uses slow sinusoidal amplitude modulation (3-5 Hz) — the same frequency range
+    as natural vocal tremor. This is artifact-free unlike pitch-shift approaches.
     """
     try:
         duration = len(audio) / sr
-        # Generate a smooth, slowly-varying pitch curve
         t = np.linspace(0, duration, len(audio))
-        # Combine two slow sinusoids to form natural-looking drift
-        f1, f2 = 0.25, 0.61        # Hz
-        amp1, amp2 = 0.6, 0.4
-        drift = jitter_semitones * (amp1 * np.sin(2 * np.pi * f1 * t)
-                                    + amp2 * np.sin(2 * np.pi * f2 * t))
-        # Apply smoothing to avoid abrupt changes
-        drift = ndimage.uniform_filter1d(drift, size=int(sr * 0.1))
-
-        # Process in overlapping windows to apply local pitch shift
-        hop    = int(sr * 0.05)    # 50 ms hop
-        win    = int(sr * 0.15)    # 150 ms window
-
-        out_chunks = []
-        for start in range(0, len(audio), hop):
-            end  = min(start + win, len(audio))
-            chunk = audio[start:end]
-            if len(chunk) < 256:
-                out_chunks.append(chunk)
-                continue
-            # Average drift over this window
-            semis = float(np.mean(drift[start:end]))
-            ratio = 2 ** (semis / 12)
-            shifted = librosa.effects.pitch_shift(chunk, sr=sr, n_steps=semis,
-                                                  bins_per_octave=24)
-            out_chunks.append(shifted[:hop] if len(shifted) >= hop else shifted)
-
-        # Reconstruct: overlap-add
-        result = np.zeros_like(audio)
-        pos = 0
-        for chunk in out_chunks:
-            end = min(pos + len(chunk), len(result))
-            result[pos:end] += chunk[:end - pos]
-            pos += len(chunk)
-            if pos >= len(result):
-                break
-
-        # Cross-fade: blend original (50%) + jittered (50%) for safety
-        alpha = 0.35    # jitter blend weight — subtle
-        blended = (1 - alpha) * audio + alpha * result[:len(audio)]
-        return blended.astype(np.float32)
+        # Natural vocal tremor is 3-6 Hz with very small depth
+        depth = jitter_semitones * 0.015  # Convert to amplitude depth (~0.2%)
+        tremor = 1.0 + depth * (
+            0.5 * np.sin(2 * np.pi * 3.7 * t) +
+            0.3 * np.sin(2 * np.pi * 5.1 * t) +
+            0.2 * np.sin(2 * np.pi * 2.3 * t)
+        )
+        # Smooth to avoid any abrupt changes
+        tremor = ndimage.uniform_filter1d(tremor, size=int(sr * 0.05))
+        return (audio * tremor).astype(np.float32)
     except Exception:
         return audio
 
@@ -518,10 +481,10 @@ def enhance_audio(
     do_compress:    bool  = True,
     do_naturalness: bool  = True,
     do_normalize:   bool  = True,
-    do_spectral:    bool  = False,  # Off by default to avoid phase smearing
-    do_formant:     bool  = False,  # Off by default to preserve raw TTS identity
+    do_spectral:    bool  = True,   # Spectral envelope transfer — matches vocal tract fingerprint
+    do_formant:     bool  = True,   # Formant matching — corrects F1/F2/F3 to reference speaker
     # Tuning knobs
-    noise_strength:    float = 0.15,  # Much lower default to prevent eating harmonics
+    noise_strength:    float = 0.05,  # Very gentle — kill noise floor without touching harmonics
     jitter_semitones:  float = JITTER_SEMIS,
     comp_threshold_db: float = COMP_THRESHOLD,
     comp_ratio:        float = COMP_RATIO,
@@ -547,7 +510,7 @@ def enhance_audio(
     from pathlib import Path
 
     print("\n" + "=" * 55)
-    print("  [Voice Enhancement Pipeline v3.0 — Production Quality]")
+    print("  [Voice Enhancement Pipeline v4.0 — Crystal Clear]")
     print("=" * 55)
 
     # ── Resolve output path ──────────────────────────────────────────────────
@@ -633,7 +596,7 @@ def enhance_audio(
         )
 
     # ── Write output ─────────────────────────────────────────────────────────
-    sf.write(output_path, audio, TARGET_SR, subtype="PCM_16")
+    sf.write(output_path, audio, TARGET_SR, subtype="PCM_24")
 
     # ── Report ───────────────────────────────────────────────────────────────
     print("\n  ✅ Enhancement complete!")

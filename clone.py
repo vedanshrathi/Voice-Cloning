@@ -11,19 +11,15 @@ Usage:
 Enhancement is automatically applied after synthesis.
 Pass --no-enhance to skip it.
 """
-import sys
-import os
-
-if sys.platform == "win32":
-    try:
-        sys.stdout.reconfigure(encoding='utf-8')
-    except Exception:
-        pass
-
 import argparse
 import time
 import numpy as np
 import os
+
+# Prevent Transformers from loading the broken TensorFlow DLL
+os.environ["USE_TF"] = "0"
+os.environ["USE_TORCH"] = "1"
+
 from pathlib import Path
 import re
 
@@ -112,7 +108,7 @@ def normalize_text(text: str) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 # REFERENCE AUDIO ENHANCEMENT PIPELINE — maximizes input quality for XTTS
 # ─────────────────────────────────────────────────────────────────────────────
-def enhance_reference_audio(audio_path: str, output_path: str, sr: int = 24000) -> str:
+def enhance_reference_audio(audio_path: str, output_path: str, sr: int = 16000) -> str:
     """
     Full enhancement pipeline for the reference/input audio:
       1. Load & resample to 16kHz mono
@@ -126,25 +122,13 @@ def enhance_reference_audio(audio_path: str, output_path: str, sr: int = 24000) 
     import soundfile as sf
     import librosa
 
-    print("   [Ref 1/6] Loading & resampling to 24kHz (XTTS native)...")
+    print("   [Ref 1/6] Loading & resampling to 16kHz...")
     y, orig_sr = sf.read(audio_path)
     if y.ndim > 1:
         y = y.mean(axis=1)
     y = y.astype(np.float32)
     if orig_sr != sr:
         y = librosa.resample(y, orig_sr=orig_sr, target_sr=sr)
-
-    # MP3 Mathematical Exciter (Re-excite missing high frequencies >8kHz)
-    if audio_path.lower().endswith('.mp3') or orig_sr <= 16000:
-        print("   [Ref 1b] Re-exciting high frequencies lost to MP3 compression...")
-        from scipy.signal import butter, filtfilt
-        # High-pass filter to isolate the upper harmonics
-        b_hp, a_hp = butter(4, 4000 / (sr / 2), btype='high')
-        highs = filtfilt(b_hp, a_hp, y)
-        # Apply saturation (exciter) to generate new harmonic overtones mathematically
-        excited_highs = np.tanh(highs * 3.0) * 0.15
-        # Blend the generated crispness back in
-        y = np.clip(y + excited_highs, -1.0, 1.0)
 
     print("   [Ref 2/6] Trimming silence...")
     y, _ = librosa.effects.trim(y, top_db=40)
@@ -223,33 +207,20 @@ def clone_voice(ref_audio: str, text: str, output_path: str = None, **kwargs) ->
 
     Extra kwargs (beyond TTS sampling params):
       enhance            (bool, default True)  – run post-processing enhancement
-      analyze_accent     (bool, default True)  – detect & preserve input accent
       noise_strength     (float, 0–1)          – noise reduction aggressiveness
       jitter_semitones   (float)               – pitch micro-jitter depth
       comp_threshold_db  (float)               – compressor threshold
       comp_ratio         (float)               – compressor ratio
       target_loudness    (float)               – output RMS target (dBFS)
     """
-    print("\n--- XTTS-v2 Voice Cloning Pipeline (Production) ---")
+    print("\n── XTTS-v2 Voice Cloning Pipeline (Production) ─────────")
     t0 = time.time()
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out = output_path or str(OUTPUT_DIR / "cloned_output.wav")
 
     tts = get_tts()
-    clean_ref    = ref_audio
-    accent_result = None
-
-    # ── Step 1: Accent analysis ───────────────────────────────────────────────
-    if kwargs.get("analyze_accent", True):
-        try:
-            from accent_analyzer import analyze_accent
-            print("[1/6] Analyzing accent of reference audio...")
-            accent_result = analyze_accent(ref_audio, verbose=True)
-            print(f"   Accent detected: {accent_result['flag']} {accent_result['accent']} "
-                  f"({accent_result['confidence']*100:.1f}% confidence)")
-        except Exception as e:
-            print(f"[Warning] Accent analysis skipped: {e}")
+    clean_ref = ref_audio
 
     # ── Step 2: Full Reference Audio Enhancement ─────────────────────────────
     try:
@@ -272,18 +243,12 @@ def clone_voice(ref_audio: str, text: str, output_path: str = None, **kwargs) ->
         normalized_text = text
     print(f"   Detected Text Language: {'Hindi (hi)' if target_lang == 'hi' else 'English (en)'}")
 
-    # Merge accent-specific TTS param adjustments on top of user-supplied ones
-    base_temp = float(kwargs.get("temperature", 0.65))
-    base_top_p = float(kwargs.get("top_p", 0.80))
-    if accent_result is not None:
-        tp = accent_result["tts_params"]
-        base_temp  = float(np.clip(base_temp  + tp.get("temperature_offset", 0.0), 0.1, 1.5))
-        base_top_p = float(np.clip(base_top_p + tp.get("top_p_offset", 0.0), 0.1, 1.0))
-        print(f"   Accent-adjusted TTS: temperature={base_temp:.3f}, top_p={base_top_p:.3f}")
+    base_temp  = float(kwargs.get("temperature", 0.65))
+    base_top_p = float(kwargs.get("top_p", 0.90))
 
-    n_candidates = int(kwargs.get("n_candidates", 3))
+    n_candidates = int(kwargs.get("n_candidates", 5))
     candidate_paths = []
-    temp_variations = [0.0, -0.05, +0.05]  # slight sampling diversity
+    temp_variations = [0.0, -0.03, +0.03, -0.06, +0.06]  # fine-grained sampling diversity
 
     for i in range(n_candidates):
         t_offset = temp_variations[i] if i < len(temp_variations) else 0.0
@@ -344,7 +309,7 @@ def clone_voice(ref_audio: str, text: str, output_path: str = None, **kwargs) ->
     except Exception as e:
         print(f"   [Warning] Candidate scoring fallback to first: {e}")
 
-    print(f"   * Selected candidate {best_idx+1} (score={best_score*100:.1f}%)")
+    print(f"   ✓ Selected candidate {best_idx+1} (score={best_score*100:.1f}%)")
 
     # Copy best candidate to output
     import shutil
@@ -365,105 +330,40 @@ def clone_voice(ref_audio: str, text: str, output_path: str = None, **kwargs) ->
 
     print(f"   Raw synthesis saved → {out}")
 
-    # ── Step 3b: Insert micro-breaths between sentences ─────────────────────
+    # ── Step 3b: Anti-glitch median filter ────────────────────────────────────
     try:
-        import soundfile as sf_breath
-        import librosa as _lr2
-        y_out, sr_out = sf_breath.read(out)
+        import soundfile as sf_glitch
+        from scipy.signal import medfilt
+        y_out, sr_out = sf_glitch.read(out)
         if y_out.ndim > 1:
             y_out = y_out.mean(axis=1)
         y_out = y_out.astype(np.float32)
-
-        # Detect silence gaps > 150ms and insert gentle breath noise
-        frame_len = int(sr_out * 0.025)
-        hop_len = int(sr_out * 0.010)
-        rms = _lr2.feature.rms(y=y_out, frame_length=frame_len, hop_length=hop_len)[0]
-        silence_thresh = np.percentile(rms[rms > 0], 10) * 1.5
-        is_silent = rms < silence_thresh
-        min_gap_frames = int(0.15 * sr_out / hop_len)  # 150ms
-
-        # Find silent runs
-        gap_starts = []
-        gap_lengths = []
-        in_gap = False
-        gap_start = 0
-        for i, s in enumerate(is_silent):
-            if s and not in_gap:
-                gap_start = i
-                in_gap = True
-            elif not s and in_gap:
-                length = i - gap_start
-                if length >= min_gap_frames:
-                    gap_starts.append(gap_start)
-                    gap_lengths.append(length)
-                in_gap = False
-
-        # Insert very quiet pink-noise "breaths" into gaps
-        breaths_added = 0
-        for gs, gl in zip(gap_starts, gap_lengths):
-            sample_start = gs * hop_len
-            sample_end = min((gs + gl) * hop_len, len(y_out))
-            gap_len_samples = sample_end - sample_start
-            if gap_len_samples < int(sr_out * 0.08):
-                continue
-            # Generate soft pink noise breath
-            breath = np.random.randn(gap_len_samples).astype(np.float32)
-            # Shape with envelope (fade in + fade out)
-            env = np.hanning(gap_len_samples)
-            breath = breath * env * 0.003  # very quiet
-            # Low-pass filter to sound like a breath
-            from scipy.signal import butter, filtfilt
-            b, a = butter(4, 800 / (sr_out / 2), btype='low')
-            breath = filtfilt(b, a, breath).astype(np.float32)
-            y_out[sample_start:sample_end] += breath
-            breaths_added += 1
-
-        if breaths_added > 0:
-            sf_breath.write(out, y_out, sr_out, subtype="PCM_16")
-            print(f"   Inserted {breaths_added} micro-breaths for naturalness")
+        # Small median filter removes single-sample click/pop artifacts
+        y_filtered = medfilt(y_out, kernel_size=3).astype(np.float32)
+        sf_glitch.write(out, y_filtered, sr_out, subtype="PCM_16")
+        print("   Applied anti-glitch filter")
     except Exception as e:
-        print(f"   [Warning] Breath insertion skipped: {e}")
+        print(f"   [Warning] Anti-glitch filter skipped: {e}")
 
-    # ── Step 4: Dynamic Prosody Replication (Pitch/Rhythm matching) ─────────
-    if kwargs.get("replicate_prosody", False):
-        try:
-            from accent_analyzer import replicate_prosody
-            print(f"[5/6] Replicating original prosody (pitch & rhythm)...")
-            out, p_shift, t_stretch = replicate_prosody(ref_audio, out, out)
-            if abs(p_shift) > 0.01 or abs(t_stretch - 1.0) > 0.01:
-                print(f"   Applied transform: pitch={p_shift:+.2f} st, rhythm={t_stretch:.3f}x")
-        except Exception as e:
-            print(f"[Warning] Dynamic prosody replication skipped: {e}")
 
     # ── Step 4: Post-processing enhancement ──────────────────────────────────
     final_out = out
     if kwargs.get("enhance", True):
         try:
             from enhance import enhance_audio
-            print("[6/6] Running audio enhancement pipeline...")
+            print("[5/6] Running audio enhancement pipeline...")
             p = Path(out)
             enhanced_path = str(p.parent / (p.stem + "_enhanced.wav"))
-
-            # Blend accent-specific EQ adjustments into enhancement params
-            accent_eq = {}
-            if accent_result is not None:
-                try:
-                    from accent_analyzer import get_accent_eq_params
-                    accent_eq = get_accent_eq_params(accent_result)
-                except Exception:
-                    pass
 
             result = enhance_audio(
                 cloned_wav         = out,
                 ref_wav            = clean_ref,
                 output_path        = enhanced_path,
-                noise_strength     = kwargs.get("noise_strength",    0.15),
-                jitter_semitones   = float(kwargs.get("jitter_semitones",  0.35))
-                                     + (accent_result["enhance_params"].get("jitter_semitones_offset", 0.0)
-                                        if accent_result else 0.0),
-                comp_threshold_db  = kwargs.get("comp_threshold_db", -24.0),
-                comp_ratio         = kwargs.get("comp_ratio",         3.5),
-                target_loudness    = kwargs.get("target_loudness",   -18.0),
+                noise_strength     = kwargs.get("noise_strength",    0.08),
+                jitter_semitones   = float(kwargs.get("jitter_semitones",  0.15)),
+                comp_threshold_db  = kwargs.get("comp_threshold_db", -20.0),
+                comp_ratio         = kwargs.get("comp_ratio",         3.0),
+                target_loudness    = kwargs.get("target_loudness",   -12.0),
             )
             final_out = result["output_path"]
             sim = result["speaker_similarity"]
@@ -472,11 +372,10 @@ def clone_voice(ref_audio: str, text: str, output_path: str = None, **kwargs) ->
         except Exception as e:
             print(f"[Warning] Enhancement failed, using raw output: {e}")
 
-    print(f"\n* Final output saved -> {final_out}")
+    print(f"\n✅ Final output saved → {final_out}")
     print(f"   Total time: {time.time() - t0:.1f}s")
 
-    # Return both path and accent info
-    return final_out, accent_result
+    return final_out, None
 
 
 if __name__ == "__main__":
@@ -485,19 +384,18 @@ if __name__ == "__main__":
     parser.add_argument("--text",              required=True,  help="Text to synthesize")
     parser.add_argument("--output",            default=None,   help="Output WAV path")
     parser.add_argument("--temperature",       type=float, default=0.65)
-    parser.add_argument("--top_p",             type=float, default=0.80)
+    parser.add_argument("--top_p",             type=float, default=0.90)
     parser.add_argument("--top_k",             type=int,   default=50)
     parser.add_argument("--repetition_penalty",type=float, default=5.0)
     parser.add_argument("--no-enhance",        action="store_true", help="Skip enhancement")
-    parser.add_argument("--noise-strength",    type=float, default=0.15)
-    parser.add_argument("--jitter",            type=float, default=0.15)
-    parser.add_argument("--threshold",         type=float, default=-24.0)
-    parser.add_argument("--ratio",             type=float, default=3.5)
-    parser.add_argument("--loudness",          type=float, default=-18.0)
-    parser.add_argument("--no-accent-analysis",  action="store_true", help="Skip accent detection")
+    parser.add_argument("--noise-strength",    type=float, default=0.05)
+    parser.add_argument("--jitter",            type=float, default=0.12)
+    parser.add_argument("--threshold",         type=float, default=-18.0)
+    parser.add_argument("--ratio",             type=float, default=4.0)
+    parser.add_argument("--loudness",          type=float, default=-12.0)
     args = parser.parse_args()
 
-    out_path, accent = clone_voice(
+    out_path, _ = clone_voice(
         args.ref_audio,
         args.text,
         args.output,
@@ -506,13 +404,9 @@ if __name__ == "__main__":
         top_k                = args.top_k,
         repetition_penalty   = args.repetition_penalty,
         enhance              = not args.no_enhance,
-        analyze_accent       = not args.no_accent_analysis,
         noise_strength       = args.noise_strength,
         jitter_semitones     = args.jitter,
         comp_threshold_db    = args.threshold,
         comp_ratio           = args.ratio,
         target_loudness      = args.loudness,
     )
-    if accent:
-        print(f"   Accent: {accent['flag']} {accent['accent']} "
-              f"({accent['confidence']*100:.1f}%)")
