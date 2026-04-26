@@ -6,53 +6,53 @@
   <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" />
 </p>
 
-# 🎙️ Voice Cloning System
+# Voice Cloning System
 
 > **Zero-shot voice cloning** — upload any audio clip, type any text, and generate studio-quality speech in that voice.  
 > Powered by **XTTS-v2** with an 11-stage crystal-clear audio enhancement pipeline.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
 | Feature | Description |
 |---------|-------------|
-| 🎯 **Zero-Shot Cloning** | Clone any voice from just 5–30 seconds of reference audio — no training required |
-| 🔊 **Crystal-Clear Output** | 11-stage post-processing pipeline: noise reduction, EQ, harmonic enhancement, spectral envelope transfer, formant matching, compression, and peak limiting |
-| 🌐 **Multilingual Support** | Supports English and Hindi text synthesis with automatic language detection |
-| 🏆 **Best-of-N Selection** | Generates 5 candidate outputs and automatically selects the one with highest speaker similarity |
-| 🎛️ **Fine-Grained Controls** | Adjustable temperature, top-p, top-k, repetition penalty, noise reduction, compression, and loudness |
-| 🖥️ **Web Interface** | Clean Gradio-based UI with real-time audio upload/recording and playback |
-| 📊 **Speaker Similarity Scoring** | Neural (ECAPA-TDNN / GE2E) + MFCC cosine similarity scoring on every output |
+| **Zero-Shot Cloning** | Clone any voice from just 5-30 seconds of reference audio — no training required |
+| **Crystal-Clear Output** | 11-stage post-processing pipeline: noise reduction, EQ, harmonic enhancement, spectral envelope transfer, formant matching, compression, and peak limiting |
+| **Multilingual Support** | Supports English and Hindi text synthesis with automatic language detection |
+| **Best-of-N Selection** | Generates 5 candidate outputs and automatically selects the one with highest speaker similarity |
+| **Fine-Grained Controls** | Adjustable temperature, top-p, top-k, repetition penalty, noise reduction, compression, and loudness |
+| **Web Interface** | Clean Gradio-based UI with real-time audio upload/recording and playback |
+| **Speaker Similarity Scoring** | Neural (ECAPA-TDNN / GE2E) + MFCC cosine similarity scoring on every output |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 Reference Audio (MP3/WAV)
-        │
-        ▼
-┌─────────────────────────┐
-│  Reference Enhancement  │  ← 6-stage input cleaning (resample, trim, denoise,
-│  (clone.py)             │     de-reverb, normalize, VAD extraction)
-└──────────┬──────────────┘
-           │
-           ▼
-┌─────────────────────────┐
-│   XTTS-v2 Synthesis     │  ← Multi-pass Best-of-5 generation with
-│   (Coqui TTS)           │     temperature variation & speaker similarity scoring
-└──────────┬──────────────┘
-           │
-           ▼
-┌─────────────────────────┐
-│  Audio Enhancement      │  ← 11-stage post-processing pipeline
-│  (enhance.py)           │     (noise reduction, EQ, harmonic enhance,
-│                         │      spectral transfer, formant matching,
-│                         │      compression, naturalness, peak limiting)
-└──────────┬──────────────┘
-           │
-           ▼
+        |
+        v
++-------------------------+
+|  Reference Enhancement  |  <- 6-stage input cleaning (resample, trim, denoise,
+|  (clone.py)             |     de-reverb, normalize, VAD extraction)
++------------+------------+
+             |
+             v
++-------------------------+
+|   XTTS-v2 Synthesis     |  <- Multi-pass Best-of-5 generation with
+|   (Coqui TTS)           |     temperature variation & speaker similarity scoring
++------------+------------+
+             |
+             v
++-------------------------+
+|  Audio Enhancement      |  <- 11-stage post-processing pipeline
+|  (enhance.py)           |     (noise reduction, EQ, harmonic enhance,
+|                         |      spectral transfer, formant matching,
+|                         |      compression, naturalness, peak limiting)
++------------+------------+
+             |
+             v
    Enhanced WAV Output
    (48kHz / 24-bit PCM)
 ```
@@ -61,7 +61,7 @@ Reference Audio (MP3/WAV)
 
 | File | Purpose |
 |------|---------|
-| `clone.py` | End-to-end cloning pipeline — reference enhancement → XTTS-v2 synthesis → best candidate selection → post-processing |
+| `clone.py` | End-to-end cloning pipeline — reference enhancement, XTTS-v2 synthesis, best candidate selection, post-processing |
 | `enhance.py` | 11-stage audio enhancement: noise reduction, parametric EQ, harmonic boost, spectral envelope transfer, formant matching, dynamic compression, naturalness tremor, loudness normalization |
 | `app.py` | Gradio web interface with advanced controls for all pipeline parameters |
 | `config.py` | Centralized configuration for model paths, audio parameters, and training hyperparameters |
@@ -79,7 +79,7 @@ Reference Audio (MP3/WAV)
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 voice_cloning/
@@ -92,22 +92,22 @@ voice_cloning/
 ├── download_tts.py         # Download XTTS-v2 model
 ├── finetune.py             # Fine-tuning utilities
 ├── test_models.py          # Model testing scripts
-│
+|
 ├── encoder/                # Speaker encoder (GE2E LSTM)
-│   ├── model.py
-│   ├── train.py
-│   └── ...
-│
+|   ├── model.py
+|   ├── train.py
+|   └── ...
+|
 ├── synthesizer/            # Tacotron 2 synthesizer
-│   ├── inference.py
-│   ├── train.py
-│   └── ...
-│
+|   ├── inference.py
+|   ├── train.py
+|   └── ...
+|
 ├── vocoder/                # HiFi-GAN vocoder
-│   ├── inference.py
-│   ├── train.py
-│   └── ...
-│
+|   ├── inference.py
+|   ├── train.py
+|   └── ...
+|
 ├── data/                   # Dataset utilities & preprocessing
 ├── output/                 # Generated audio outputs
 └── saved_models/           # Pretrained model weights
@@ -115,7 +115,7 @@ voice_cloning/
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -159,7 +159,7 @@ python app.py
 
 ---
 
-## ⚙️ CLI Options
+## CLI Options
 
 ```
 python clone.py --help
@@ -175,7 +175,7 @@ python clone.py --help
 | `--top_k` | `50` | Top-K sampling |
 | `--repetition_penalty` | `5.0` | Repetition penalty strength |
 | `--no-enhance` | `false` | Skip the enhancement pipeline |
-| `--noise-strength` | `0.05` | Noise reduction aggressiveness (0–1) |
+| `--noise-strength` | `0.05` | Noise reduction aggressiveness (0-1) |
 | `--jitter` | `0.12` | Naturalness tremor depth (semitones) |
 | `--threshold` | `-18.0` | Compressor threshold (dBFS) |
 | `--ratio` | `4.0` | Compressor ratio |
@@ -183,20 +183,20 @@ python clone.py --help
 
 ---
 
-## 🎛️ Web Interface
+## Web Interface
 
 The Gradio web UI provides an intuitive interface with:
 
-- **🎤 Audio Upload / Microphone Recording** — upload MP3/WAV or record directly
-- **📝 Text Input** — enter any English or Hindi text to synthesize
-- **🎚️ Advanced TTS Controls** — temperature, top-p, top-k, repetition penalty
-- **✨ Enhancement Controls** — noise reduction, compression, naturalness, loudness
+- **Audio Upload / Microphone Recording** — upload MP3/WAV or record directly
+- **Text Input** — enter any English or Hindi text to synthesize
+- **Advanced TTS Controls** — temperature, top-p, top-k, repetition penalty
+- **Enhancement Controls** — noise reduction, compression, naturalness, loudness
 
 > **First run note:** The XTTS-v2 model (~2GB) will be automatically downloaded. Subsequent runs use the cached model.
 
 ---
 
-## 🧠 Training from Scratch
+## Training from Scratch
 
 For training your own models on custom datasets:
 
@@ -205,40 +205,40 @@ For training your own models on custom datasets:
 python data/download_dataset.py
 python data/preprocess.py
 
-# 2. Train Speaker Encoder (~24h on 1× A100)
+# 2. Train Speaker Encoder (~24h on 1x A100)
 python encoder/train.py
 
-# 3. Train Synthesizer (~48h on 1× A100)
+# 3. Train Synthesizer (~48h on 1x A100)
 python synthesizer/train.py
 
-# 4. Train Vocoder (~24h on 1× A100)
+# 4. Train Vocoder (~24h on 1x A100)
 python vocoder/train.py
 ```
 
 ### Dataset
 
 **LibriSpeech** `train-clean-100` + `train-clean-360`
-- 📦 Source: [openslr.org/12](https://www.openslr.org/12/)
-- ⏱️ ~460 hours of clean audiobook speech
-- 👥 2,000+ unique speakers
-- 🎵 16kHz sample rate
+- Source: [openslr.org/12](https://www.openslr.org/12/)
+- ~460 hours of clean audiobook speech
+- 2,000+ unique speakers
+- 16kHz sample rate
 
 ---
 
-## 💡 Tips for Best Quality
+## Tips for Best Quality
 
 | Tip | Details |
 |-----|---------|
-| 📏 **Reference Length** | Use 5–30 seconds of clear, continuous speech |
-| 🔇 **Clean Audio** | Avoid background music, noise, or multiple speakers |
-| 🗣️ **Single Speaker** | Reference should contain only one speaker |
-| 🌐 **Language** | Best results with English text (trained on LibriSpeech); Hindi also supported |
-| ⚡ **GPU** | CUDA GPU strongly recommended for faster generation |
-| 🎯 **Enhancement** | Keep enhancement enabled — it dramatically improves output clarity |
+| **Reference Length** | Use 5-30 seconds of clear, continuous speech |
+| **Clean Audio** | Avoid background music, noise, or multiple speakers |
+| **Single Speaker** | Reference should contain only one speaker |
+| **Language** | Best results with English text (trained on LibriSpeech); Hindi also supported |
+| **GPU** | CUDA GPU strongly recommended for faster generation |
+| **Enhancement** | Keep enhancement enabled — it dramatically improves output clarity |
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Component | Technology |
 |-----------|-----------|
@@ -253,7 +253,7 @@ python vocoder/train.py
 
 ---
 
-## 📄 License
+## License
 
 This project is for **educational and research purposes**.
 
